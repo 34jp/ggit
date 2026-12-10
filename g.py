@@ -10,7 +10,7 @@ g - git, aber einfacher.
   g version           Version anzeigen
   g <alles andere>    wird 1:1 an git weitergegeben
 
-Author: 34dev
+Author: 34jp
 """
 VERSION = "1.1.0"
 import subprocess

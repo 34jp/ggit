@@ -44,4 +44,4 @@ For `g delete`: `gh auth refresh -s delete_repo` once.
 
 ## License
 
-MIT (c) 34dev
+MIT (c) 34jp

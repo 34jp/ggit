@@ -1,4 +1,4 @@
-# Maintainer: 34dev
+# Maintainer: 34jp
 pkgname=ggit
 pkgver=1.1.0
 pkgrel=1
