@@ -6,13 +6,14 @@ g - git, aber einfacher.
   g pull              git pull (mit --rebase --autostash)
   g create [name]     neues GitHub-Repo aus dem aktuellen Ordner (gh)
   g delete <repo>     GitHub-Repo loeschen (gh), mit Bestaetigung
+  g traffic [--all]   Clones/Views/Referrer der letzten 14 Tage
   g undo              letzten Commit zuruecknehmen (Aenderungen bleiben)
   g version           Version anzeigen
   g <alles andere>    wird 1:1 an git weitergegeben
 
 Author: 34jp
 """
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 import subprocess
 import sys
 import os
@@ -130,10 +131,59 @@ def cmd_undo(args):
     print("Letzter Commit zurueckgenommen. Wenn er schon gepusht war: danach 'g push' macht einen neuen,")
     print("oder 'git push --force-with-lease' ueberschreibt den alten auf GitHub.")
 
+def gh_json(path):
+    import json
+    r = subprocess.run(["gh", "api", path], text=True, capture_output=True)
+    if r.returncode != 0:
+        return None
+    return json.loads(r.stdout)
+
+def show_traffic(repo):
+    clones = gh_json(f"repos/{repo}/traffic/clones") or {}
+    views = gh_json(f"repos/{repo}/traffic/views") or {}
+    refs = gh_json(f"repos/{repo}/traffic/popular/referrers") or []
+    print(f"== {repo} (letzte 14 Tage) ==")
+    print("Clones:")
+    print(f"  {clones.get('count', 0)}  ({clones.get('uniques', 0)} verschiedene)")
+    print("Views:")
+    print(f"  {views.get('count', 0)}  ({views.get('uniques', 0)} verschiedene)")
+    print("Referrer:")
+    if refs:
+        for ref in refs:
+            print(f"  {ref['referrer']}: {ref['count']}  ({ref['uniques']} verschiedene)")
+    else:
+        print("  0")
+    print()
+
+def cmd_traffic(args):
+    if "--all" in args:
+        me = run(["gh", "api", "user", "--jq", ".login"], capture=True)
+        names = run(["gh", "repo", "list", me, "--limit", "200",
+                     "--json", "name", "--jq", ".[].name"], capture=True).split()
+        rows = []
+        for n in names:
+            c = gh_json(f"repos/{me}/{n}/traffic/clones") or {}
+            v = gh_json(f"repos/{me}/{n}/traffic/views") or {}
+            rows.append((n, c.get("count", 0), c.get("uniques", 0),
+                         v.get("count", 0), v.get("uniques", 0)))
+        rows.sort(key=lambda r: (r[2], r[4]), reverse=True)
+        w = max([len(r[0]) for r in rows] + [4])
+        print(f"{'Repo':<{w}}  Clones (uniq)  Views (uniq)")
+        for n, c, cu, v, vu in rows:
+            print(f"{n:<{w}}  {c:>6} ({cu:>3})   {v:>5} ({vu:>3})")
+        return
+    if args:
+        repo = args[0] if "/" in args[0] else \
+            run(["gh", "api", "user", "--jq", ".login"], capture=True) + "/" + args[0]
+    else:
+        repo = run(["gh", "repo", "view", "--json", "nameWithOwner",
+                    "--jq", ".nameWithOwner"], capture=True)
+    show_traffic(repo)
+
 def cmd_version(args):
     print(f"g (ggit) {VERSION}")
 
-COMMANDS = {"undo": cmd_undo, "version": cmd_version, "--version": cmd_version,"push": cmd_push, "pull": cmd_pull,
+COMMANDS = {"traffic": cmd_traffic, "undo": cmd_undo, "version": cmd_version, "--version": cmd_version,"push": cmd_push, "pull": cmd_pull,
             "create": cmd_create, "delete": cmd_delete}
 
 def main():
